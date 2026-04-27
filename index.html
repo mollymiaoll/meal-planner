@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>今日餐盘</title>
+<style>
+:root {
+  --bg:#F7F4EF; --bg2:#EFE9E0; --card:#FFF;
+  --ink:#1C1A17; --ink2:#6B6560; --ink3:#A8A29E;
+  --accent:#C17A3A; --accent2:#8B5E2A;
+  --green:#4A7C59; --red:#C0392B; --border:#E0D8CC;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:13px;}
+
+.tab-nav{display:flex;background:var(--ink);position:sticky;top:0;z-index:99;}
+.tab-btn{flex:1;padding:12px 4px;border:none;background:transparent;color:#888;font-size:11px;cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;}
+.tab-btn.active{color:#F7F4EF;border-bottom-color:var(--accent);}
+
+.panel{display:none;padding:14px;}
+.panel.active{display:block;}
+
+.sec{font-size:11px;font-weight:600;color:var(--ink3);letter-spacing:.1em;text-transform:uppercase;margin-bottom:10px;}
+
+.goals-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;}
+.goal-item{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 12px;}
+.goal-item label{font-size:10px;color:var(--ink3);display:block;margin-bottom:3px;}
+.goal-row{display:flex;align-items:baseline;gap:4px;}
+.goal-item input{width:100%;border:none;outline:none;font-size:20px;font-weight:600;color:var(--ink);background:transparent;}
+.goal-item .unit{font-size:11px;color:var(--ink3);white-space:nowrap;}
+
+.meals-list{display:flex;flex-direction:column;gap:6px;margin-bottom:16px;}
+.meal-row{display:flex;align-items:center;justify-content:space-between;background:var(--card);border:1.5px solid var(--border);border-radius:10px;padding:10px 12px;cursor:pointer;transition:all .15s;}
+.meal-row.active{border-color:var(--accent);background:#FFF8F0;}
+.meal-row-left{display:flex;align-items:center;gap:8px;}
+.meal-dot{width:8px;height:8px;border-radius:50%;background:var(--border);}
+.meal-row.active .meal-dot{background:var(--accent);}
+.meal-label{font-size:13px;font-weight:500;}
+.meal-pct{display:flex;align-items:center;gap:3px;}
+.meal-pct input{width:38px;border:1px solid var(--border);border-radius:6px;padding:3px 4px;font-size:12px;text-align:center;background:var(--bg2);color:var(--ink);outline:none;}
+
+.food-cat{margin-bottom:14px;}
+.cat-label{font-size:10px;color:var(--ink3);letter-spacing:.08em;margin-bottom:6px;}
+.food-chips{display:flex;flex-wrap:wrap;gap:6px;}
+.chip{padding:5px 11px;border-radius:20px;font-size:12px;cursor:pointer;border:1.5px solid var(--border);background:var(--card);color:var(--ink2);transition:all .15s;user-select:none;}
+.chip:active{opacity:.7;}
+.chip.sel{background:#FFF0E0;border-color:var(--accent);color:var(--accent2);font-weight:500;}
+.chip.custom-chip{border-style:dashed;}
+
+.add-btn{display:flex;align-items:center;gap:6px;padding:8px 14px;border-radius:20px;font-size:12px;cursor:pointer;border:1.5px dashed var(--accent);background:#FFF8F0;color:var(--accent2);font-weight:500;margin-top:4px;width:fit-content;}
+.add-btn:active{opacity:.7;}
+
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;align-items:flex-end;justify-content:center;}
+.modal-overlay.show{display:flex;}
+.modal{background:var(--card);border-radius:20px 20px 0 0;padding:20px 16px 32px;width:100%;max-width:480px;}
+.modal-title{font-size:16px;font-weight:700;margin-bottom:4px;}
+.modal-sub{font-size:11px;color:var(--ink3);margin-bottom:16px;}
+
+.field{margin-bottom:12px;}
+.field label{font-size:11px;color:var(--ink3);display:block;margin-bottom:5px;}
+.field input{width:100%;border:1.5px solid var(--border);border-radius:10px;padding:10px 12px;font-size:15px;color:var(--ink);background:var(--bg);outline:none;transition:border .15s;}
+.field input:focus{border-color:var(--accent);}
+
+.macro-inputs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px;}
+.macro-field{background:var(--bg2);border:1.5px solid var(--border);border-radius:10px;padding:10px;}
+.macro-field label{font-size:10px;color:var(--ink3);display:block;margin-bottom:3px;}
+.macro-field input{width:100%;border:none;outline:none;font-size:18px;font-weight:600;color:var(--ink);background:transparent;}
+.macro-field .munit{font-size:10px;color:var(--ink3);}
+
+.kcal-preview{background:var(--bg2);border-radius:10px;padding:10px 12px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;}
+.kcal-preview .label{font-size:11px;color:var(--ink3);}
+.kcal-preview .value{font-size:20px;font-weight:700;color:var(--accent);}
+.kcal-preview .unit{font-size:11px;color:var(--ink3);}
+
+.modal-btns{display:grid;grid-template-columns:1fr 2fr;gap:8px;}
+.btn-cancel{padding:12px;border:1.5px solid var(--border);background:transparent;border-radius:10px;font-size:14px;color:var(--ink2);cursor:pointer;}
+.btn-add{padding:12px;border:none;background:var(--accent);border-radius:10px;font-size:14px;font-weight:600;color:white;cursor:pointer;}
+.btn-add:active{background:var(--accent2);}
+
+.assign-row{display:flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin-bottom:6px;}
+.assign-name{font-size:12px;font-weight:500;min-width:60px;flex-shrink:0;}
+.assign-pills{display:flex;gap:4px;flex-wrap:wrap;}
+.pill{padding:3px 9px;border-radius:12px;font-size:11px;cursor:pointer;border:1px solid var(--border);color:var(--ink3);transition:all .15s;}
+.pill.on{background:var(--accent);border-color:var(--accent);color:white;}
+
+.gen-btn{display:block;width:100%;padding:14px;background:var(--ink);color:#F7F4EF;border:none;border-radius:12px;font-size:15px;font-weight:600;cursor:pointer;margin-bottom:16px;transition:all .2s;}
+.gen-btn:active{background:var(--accent2);}
+
+.summary{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:14px;}
+.sum-title{font-size:11px;color:var(--ink3);margin-bottom:10px;}
+.sum-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
+.sum-item{text-align:center;}
+.sum-label{font-size:10px;color:var(--ink3);margin-bottom:3px;}
+.sum-val{font-size:15px;font-weight:700;line-height:1;}
+.bar-wrap{height:3px;background:var(--bg2);border-radius:2px;margin:4px 0;}
+.bar{height:100%;border-radius:2px;transition:width .4s;}
+.bar.k{background:var(--accent);}
+.bar.p{background:var(--green);}
+.bar.c{background:#6B9FD4;}
+.bar.f{background:#D4956B;}
+.sum-tgt{font-size:10px;color:var(--ink3);}
+
+.meal-card{background:var(--card);border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:12px;}
+.meal-card-head{background:var(--bg2);padding:11px 14px;border-bottom:1px solid var(--border);}
+.meal-card-name{font-size:14px;font-weight:700;margin-bottom:4px;}
+.meal-badge-row{display:flex;gap:8px;flex-wrap:wrap;}
+.mbadge{font-size:10px;color:var(--ink3);}
+.mbadge b{color:var(--ink2);}
+.food-row{display:flex;align-items:center;padding:10px 14px;border-bottom:1px solid #F5F0E8;gap:10px;}
+.food-row:last-child{border-bottom:none;}
+.food-row-info{flex:1;}
+.food-row-name{font-size:13px;font-weight:500;}
+.food-row-macros{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px;}
+.mp{font-size:10px;padding:1px 6px;border-radius:8px;}
+.mp-p{background:#FFF0E0;color:var(--accent2);}
+.mp-c{background:#E8F4E8;color:var(--green);}
+.mp-f{background:#FDE8E8;color:var(--red);}
+.mp-k{background:#F0F0F0;color:var(--ink2);}
+.food-row-wt{font-size:22px;font-weight:800;color:var(--accent);white-space:nowrap;}
+.food-row-wt span{font-size:11px;font-weight:400;color:var(--ink3);}
+
+.empty{text-align:center;padding:40px 20px;color:var(--ink3);}
+.empty .icon{font-size:40px;margin-bottom:10px;}
+::-webkit-scrollbar{width:3px;}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+</style>
+</head>
+<body>
+
+<div class="tab-nav">
+  <button class="tab-btn active" onclick="showTab('settings')">⚙ 设置</button>
+  <button class="tab-btn" onclick="showTab('foods')">🥗 食材</button>
+  <button class="tab-btn" onclick="showTab('assign')">📋 分配</button>
+  <button class="tab-btn" onclick="showTab('plan')">📊 计划</button>
+</div>
+
+<div class="panel active" id="tab-settings">
+  <div class="sec">每日目标</div>
+  <div class="goals-grid">
+    <div class="goal-item"><label>热量</label><div class="goal-row"><input type="number" id="g-kcal" value="1480"><span class="unit">kcal</span></div></div>
+    <div class="goal-item"><label>蛋白质</label><div class="goal-row"><input type="number" id="g-pro" value="110"><span class="unit">g</span></div></div>
+    <div class="goal-item"><label>碳水</label><div class="goal-row"><input type="number" id="g-carb" value="140"><span class="unit">g</span></div></div>
+    <div class="goal-item"><label>脂肪</label><div class="goal-row"><input type="number" id="g-fat" value="45"><span class="unit">g</span></div></div>
+  </div>
+  <div class="sec">餐次 & 热量占比</div>
+  <div class="meals-list" id="meals-list">
+    <div class="meal-row active" data-meal="早餐" onclick="toggleMeal(this)"><div class="meal-row-left"><div class="meal-dot"></div><span class="meal-label">早餐</span></div><div class="meal-pct"><input type="number" value="25" min="5" max="60" onclick="event.stopPropagation()">%</div></div>
+    <div class="meal-row active" data-meal="午餐" onclick="toggleMeal(this)"><div class="meal-row-left"><div class="meal-dot"></div><span class="meal-label">午餐</span></div><div class="meal-pct"><input type="number" value="35" min="5" max="60" onclick="event.stopPropagation()">%</div></div>
+    <div class="meal-row active" data-meal="晚餐" onclick="toggleMeal(this)"><div class="meal-row-left"><div class="meal-dot"></div><span class="meal-label">晚餐</span></div><div class="meal-pct"><input type="number" value="30" min="5" max="60" onclick="event.stopPropagation()">%</div></div>
+    <div class="meal-row" data-meal="加餐" onclick="toggleMeal(this)"><div class="meal-row-left"><div class="meal-dot"></div><span class="meal-label">加餐</span></div><div class="meal-pct"><input type="number" value="10" min="5" max="30" onclick="event.stopPropagation()">%</div></div>
+  </div>
+  <button class="gen-btn" onclick="showTab('foods')">下一步：选择食材 →</button>
+</div>
+
+<div class="panel" id="tab-foods">
+  <div id="food-selector"></div>
+  <button class="gen-btn" onclick="showTab('assign')" style="margin-top:8px">下一步：分配餐次 →</button>
+</div>
+
+<div class="panel" id="tab-assign">
+  <div class="sec">每种食物分配到哪几餐</div>
+  <div id="assign-container"><div class="empty"><p>请先选择今日食材</p></div></div>
+  <button class="gen-btn" onclick="generate()" style="margin-top:12px">⚖ 生成称重计划</button>
+</div>
+
+<div class="panel" id="tab-plan">
+  <div class="summary">
+    <div class="sum-title">今日宏量营养素汇总</div>
+    <div class="sum-grid">
+      <div class="sum-item"><div class="sum-label">热量</div><div class="sum-val" id="s-kcal">—</div><div class="bar-wrap"><div class="bar k" id="b-kcal" style="width:0"></div></div><div class="sum-tgt" id="t-kcal">目标 1480</div></div>
+      <div class="sum-item"><div class="sum-label">蛋白质</div><div class="sum-val" id="s-pro">—</div><div class="bar-wrap"><div class="bar p" id="b-pro" style="width:0"></div></div><div class="sum-tgt" id="t-pro">目标 110g</div></div>
+      <div class="sum-item"><div class="sum-label">碳水</div><div class="sum-val" id="s-carb">—</div><div class="bar-wrap"><div class="bar c" id="b-carb" style="width:0"></div></div><div class="sum-tgt" id="t-carb">目标 140g</div></div>
+      <div class="sum-item"><div class="sum-label">脂肪</div><div class="sum-val" id="s-fat">—</div><div class="bar-wrap"><div class="bar f" id="b-fat" style="width:0"></div></div><div class="sum-tgt" id="t-fat">目标 45g</div></div>
+    </div>
+  </div>
+  <div id="meal-cards"><div class="empty"><div class="icon">🥗</div><p>在「分配」页点击生成计划</p></div></div>
+</div>
+
+<div class="modal-overlay" id="modal" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-title">添加自定义食物</div>
+    <div class="modal-sub">热量将自动计算：蛋白质×4 + 碳水×4 + 脂肪×9</div>
+    <div class="field"><label>食物名称</label><input type="text" id="f-name" placeholder="例如：希腊酸奶"></div>
+    <div class="field"><label>计量单位（g）</label><input type="number" id="f-unit" value="100" min="1"></div>
+    <div class="macro-inputs">
+      <div class="macro-field"><label>蛋白质</label><input type="number" id="f-p" value="0" min="0" step="0.1" oninput="calcKcal()"><span class="munit">g</span></div>
+      <div class="macro-field"><label>碳水</label><input type="number" id="f-c" value="0" min="0" step="0.1" oninput="calcKcal()"><span class="munit">g</span></div>
+      <div class="macro-field"><label>脂肪</label><input type="number" id="f-f" value="0" min="0" step="0.1" oninput="calcKcal()"><span class="munit">g</span></div>
+    </div>
+    <div class="kcal-preview">
+      <span class="label">自动计算热量</span>
+      <div><span class="value" id="f-kcal">0</span> <span class="unit">kcal</span></div>
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal()">取消</button>
+      <button class="btn-add" onclick="addCustomFood()">✓ 添加到食材库</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const BUILT_IN = {
+  '🥩 肉类蛋白':[
+    {id:'beef',name:'牛肉',p:26,c:0,f:15,unit:100,note:'生重'},
+    {id:'chicleg',name:'鸡腿',p:20,c:0,f:5,unit:100,note:'去皮生重'},
+    {id:'chicbr',name:'鸡胸肉',p:23,c:0,f:2,unit:100,note:'生重'},
+    {id:'egg',name:'鸡蛋',p:7,c:0.5,f:5,unit:55,note:'1个'},
+    {id:'shrimp',name:'基围虾',p:18,c:1,f:1,unit:100,note:'生重'},
+    {id:'shrimpm',name:'虾仁',p:20,c:1,f:1,unit:100,note:'生重'},
+    {id:'salmon',name:'三文鱼',p:20,c:0,f:13,unit:100,note:'生重'},
+  ],
+  '🌾 主食':[
+    {id:'rice',name:'白米饭',p:8,c:77,f:1,unit:100,note:'生重'},
+    {id:'swpot',name:'红薯',p:1.5,c:20,f:0.1,unit:100,note:'生重'},
+    {id:'potato',name:'土豆',p:2,c:17,f:0.1,unit:100,note:'生重'},
+    {id:'pumpkin',name:'南瓜',p:1,c:6,f:0.1,unit:100,note:'生重'},
+    {id:'corn',name:'玉米',p:3.5,c:22,f:1.5,unit:100,note:'生重'},
+    {id:'taro',name:'芋头',p:2,c:13,f:0.1,unit:100,note:'生重'},
+    {id:'bread',name:'全麦面包',p:9,c:45,f:3,unit:100,note:'生重'},
+    {id:'banana',name:'香蕉',p:1,c:23,f:0.2,unit:100,note:'1根'},
+  ],
+  '🥦 蔬菜':[
+    {id:'broc',name:'西兰花',p:3.5,c:5,f:0.4,unit:100,note:'生重'},
+    {id:'spin',name:'菠菜',p:2.5,c:3,f:0.3,unit:100,note:'生重'},
+    {id:'asp',name:'芦笋',p:2,c:4,f:0.1,unit:100,note:'生重'},
+    {id:'luf',name:'丝瓜',p:1,c:4,f:0.1,unit:100,note:'生重'},
+    {id:'zuc',name:'西葫芦',p:1,c:3,f:0.1,unit:100,note:'生重'},
+    {id:'tom',name:'番茄',p:1,c:4,f:0.2,unit:100,note:'生重'},
+    {id:'pep',name:'彩椒',p:1,c:6,f:0.2,unit:100,note:'生重'},
+    {id:'cuc',name:'黄瓜',p:0.8,c:3,f:0.1,unit:100,note:'生重'},
+    {id:'mush',name:'蘑菇',p:3,c:3,f:0.3,unit:100,note:'生重'},
+    {id:'shii',name:'香菇',p:2.5,c:5,f:0.3,unit:100,note:'生重'},
+  ],
+  '🫐 水果':[
+    {id:'blue',name:'蓝莓',p:0.7,c:14,f:0.3,unit:100,note:''},
+    {id:'black',name:'黑莓',p:1.4,c:10,f:0.5,unit:100,note:''},
+    {id:'rasp',name:'树莓',p:1.2,c:12,f:0.7,unit:100,note:''},
+    {id:'cher',name:'小番茄',p:1,c:5,f:0.2,unit:100,note:''},
+    {id:'avoc',name:'牛油果',p:2,c:7,f:15,unit:100,note:''},
+  ],
+  '🫘 豆类':[
+    {id:'soy10',name:'黄豆',p:3.6,c:2.5,f:1.6,unit:10,note:'10g'},
+    {id:'bsoy10',name:'黑豆',p:3.3,c:3.3,f:1.5,unit:10,note:'10g'},
+    {id:'rbea10',name:'红豆',p:2,c:6,f:0.1,unit:10,note:'10g'},
+    {id:'pea10',name:'花生',p:2.5,c:1.6,f:4.5,unit:10,note:'10g'},
+    {id:'bses10',name:'黑芝麻',p:2,c:2,f:5,unit:10,note:'10g'},
+  ],
+};
+
+let customFoods = JSON.parse(localStorage.getItem('customFoods')||'[]');
+let selected = {};
+let activeMeals = new Set(['早餐','午餐','晚餐']);
+
+function saveCustom(){try{localStorage.setItem('customFoods',JSON.stringify(customFoods));}catch(e){}}
+
+function calcKcal(){
+  const p=parseFloat(document.getElementById('f-p').value)||0;
+  const c=parseFloat(document.getElementById('f-c').value)||0;
+  const f=parseFloat(document.getElementById('f-f').value)||0;
+  document.getElementById('f-kcal').textContent=Math.round(p*4+c*4+f*9);
+}
+
+function openModal(){
+  document.getElementById('f-name').value='';
+  document.getElementById('f-unit').value='100';
+  document.getElementById('f-p').value='0';
+  document.getElementById('f-c').value='0';
+  document.getElementById('f-f').value='0';
+  document.getElementById('f-kcal').textContent='0';
+  document.getElementById('modal').classList.add('show');
+  setTimeout(()=>document.getElementById('f-name').focus(),100);
+}
+function closeModal(e){
+  if(!e||e.target===document.getElementById('modal'))
+    document.getElementById('modal').classList.remove('show');
+}
+function addCustomFood(){
+  const name=document.getElementById('f-name').value.trim();
+  if(!name){alert('请输入食物名称');return;}
+  const p=parseFloat(document.getElementById('f-p').value)||0;
+  const c=parseFloat(document.getElementById('f-c').value)||0;
+  const f=parseFloat(document.getElementById('f-f').value)||0;
+  const unit=parseFloat(document.getElementById('f-unit').value)||100;
+  const food={id:'custom_'+Date.now(),name,p,c,f,unit,note:unit===100?'生重':`${unit}g`,custom:true};
+  customFoods.push(food);
+  saveCustom();
+  closeModal();
+  initFoods();
+}
+
+function initFoods(){
+  const el=document.getElementById('food-selector');
+  el.innerHTML='';
+  for(const [cat,foods] of Object.entries(BUILT_IN)){
+    const div=document.createElement('div');
+    div.className='food-cat';
+    div.innerHTML=`<div class="cat-label">${cat}</div><div class="food-chips"></div>`;
+    el.appendChild(div);
+    const chips=div.querySelector('.food-chips');
+    foods.forEach(f=>{
+      const c=document.createElement('div');
+      c.className='chip'+(selected[f.id]?' sel':'');
+      c.innerHTML=selected[f.id]?'✓ '+f.name:f.name;
+      c.onclick=()=>toggleFood(f,c);
+      chips.appendChild(c);
+    });
+  }
+  const customSec=document.createElement('div');
+  customSec.className='food-cat';
+  customSec.innerHTML='<div class="cat-label">⭐ 我的食物</div><div class="food-chips" id="custom-chips"></div>';
+  el.appendChild(customSec);
+  const chipsDiv=customSec.querySelector('#custom-chips');
+  customFoods.forEach(f=>{
+    const c=document.createElement('div');
+    c.className='chip custom-chip'+(selected[f.id]?' sel':'');
+    c.innerHTML=selected[f.id]?'✓ '+f.name:f.name;
+    c.onclick=()=>toggleFood(f,c);
+    chipsDiv.appendChild(c);
+  });
+  const addBtn=document.createElement('div');
+  addBtn.className='add-btn';
+  addBtn.innerHTML='＋ 添加其他食物';
+  addBtn.onclick=openModal;
+  chipsDiv.appendChild(addBtn);
+}
+
+function toggleFood(food,el){
+  if(selected[food.id]){delete selected[food.id];el.classList.remove('sel');el.textContent=food.name;}
+  else{selected[food.id]={food,meals:new Set(activeMeals)};el.classList.add('sel');el.innerHTML='✓ '+food.name;}
+  renderAssign();
+}
+
+function toggleMeal(el){
+  const m=el.dataset.meal;
+  if(el.classList.contains('active')){
+    if(activeMeals.size<=1)return;
+    el.classList.remove('active');activeMeals.delete(m);
+    Object.values(selected).forEach(s=>s.meals.delete(m));
+  }else{el.classList.add('active');activeMeals.add(m);}
+  renderAssign();
+}
+
+function renderAssign(){
+  const container=document.getElementById('assign-container');
+  const keys=Object.keys(selected);
+  if(!keys.length){container.innerHTML='<div class="empty"><p>请先选择今日食材</p></div>';return;}
+  container.innerHTML='';
+  keys.forEach(id=>{
+    const {food,meals}=selected[id];
+    const row=document.createElement('div');
+    row.className='assign-row';
+    row.innerHTML=`<div class="assign-name">${food.name}</div><div class="assign-pills" id="ap-${id}"></div>`;
+    container.appendChild(row);
+    const pDiv=row.querySelector(`#ap-${id}`);
+    activeMeals.forEach(m=>{
+      const p=document.createElement('div');
+      p.className='pill'+(meals.has(m)?' on':'');
+      p.textContent=m;
+      p.onclick=()=>{
+        if(meals.has(m)){if(meals.size<=1)return;meals.delete(m);p.classList.remove('on');}
+        else{meals.add(m);p.classList.add('on');}
+      };
+      pDiv.appendChild(p);
+    });
+  });
+}
+
+function getMealRatios(){
+  const rows=document.querySelectorAll('.meal-row.active');
+  let ratios={},total=0;
+  rows.forEach(r=>{const m=r.dataset.meal;const v=parseFloat(r.querySelector('input').value)||25;ratios[m]=v;total+=v;});
+  if(total>0)Object.keys(ratios).forEach(k=>ratios[k]/=total);
+  return ratios;
+}
+
+function generate(){
+  const gk=parseFloat(document.getElementById('g-kcal').value)||1480;
+  const gp=parseFloat(document.getElementById('g-pro').value)||110;
+  const gc=parseFloat(document.getElementById('g-carb').value)||140;
+  const gf=parseFloat(document.getElementById('g-fat').value)||45;
+  const ratios=getMealRatios();
+  const meals=Object.keys(ratios);
+  if(!meals.length){alert('请至少开启一个餐次');return;}
+  if(!Object.keys(selected).length){alert('请先选择食材');return;}
+  const mealFoods={};
+  meals.forEach(m=>mealFoods[m]=[]);
+  Object.values(selected).forEach(({food,meals:fm})=>{fm.forEach(m=>{if(mealFoods[m])mealFoods[m].push(food);});});
+  let tP=0,tC=0,tF=0,tK=0;
+  const results={};
+  meals.forEach(meal=>{
+    const foods=mealFoods[meal];
+    if(!foods.length)return;
+    const mP=gp*ratios[meal],mC=gc*ratios[meal];
+    const proteins=foods.filter(f=>f.p>=10&&f.c<30);
+    const carbs=foods.filter(f=>f.c>=10&&f.p<10);
+    const vegs=foods.filter(f=>f.c<10&&f.p<5&&f.f<8);
+    const fats=foods.filter(f=>f.f>=8&&f.p<10&&f.c<10);
+    const others=foods.filter(f=>!proteins.includes(f)&&!carbs.includes(f)&&!vegs.includes(f)&&!fats.includes(f));
+    const items=[];
+    vegs.forEach(f=>{const g=100,sc=g/f.unit;items.push({food:f,grams:g,p:f.p*sc,c:f.c*sc,fat:f.f*sc,kcal:(f.p*4+f.c*4+f.f*9)*sc});});
+    if(proteins.length){
+      const perFood=Math.max(10,mP/proteins.length);
+      proteins.forEach(f=>{
+        const pPg=f.p/f.unit;
+        let g=pPg>0?perFood/pPg:f.unit;
+        g=Math.round(Math.max(50,Math.min(300,g))/5)*5;
+        const sc=g/f.unit;
+        items.push({food:f,grams:g,p:f.p*sc,c:f.c*sc,fat:f.f*sc,kcal:(f.p*4+f.c*4+f.f*9)*sc});
+      });
+    }
+    if(carbs.length){
+      const perFood=Math.max(5,mC/carbs.length);
+      carbs.forEach(f=>{
+        const cPg=f.c/f.unit;
+        let g=cPg>0?perFood/cPg:f.unit;
+        g=Math.round(Math.max(30,Math.min(250,g))/5)*5;
+        const sc=g/f.unit;
+        items.push({food:f,grams:g,p:f.p*sc,c:f.c*sc,fat:f.f*sc,kcal:(f.p*4+f.c*4+f.f*9)*sc});
+      });
+    }
+    fats.forEach(f=>{const g=Math.round(Math.min(50,Math.max(20,f.unit)));const sc=g/f.unit;items.push({food:f,grams:g,p:f.p*sc,c:f.c*sc,fat:f.f*sc,kcal:(f.p*4+f.c*4+f.f*9)*sc});});
+    others.forEach(f=>{items.push({food:f,grams:f.unit,p:f.p,c:f.c,fat:f.f,kcal:(f.p*4+f.c*4+f.f*9)});});
+    results[meal]=items;
+    items.forEach(i=>{tP+=i.p;tC+=i.c;tF+=i.fat;tK+=i.kcal;});
+  });
+  document.getElementById('s-kcal').textContent=Math.round(tK)+' kcal';
+  document.getElementById('s-pro').textContent=Math.round(tP)+'g';
+  document.getElementById('s-carb').textContent=Math.round(tC)+'g';
+  document.getElementById('s-fat').textContent=Math.round(tF)+'g';
+  const pct=(v,g)=>Math.min(100,(v/g*100)).toFixed(0)+'%';
+  document.getElementById('b-kcal').style.width=pct(tK,gk);
+  document.getElementById('b-pro').style.width=pct(tP,gp);
+  document.getElementById('b-carb').style.width=pct(tC,gc);
+  document.getElementById('b-fat').style.width=pct(tF,gf);
+  document.getElementById('t-kcal').textContent='目标 '+gk+' kcal';
+  document.getElementById('t-pro').textContent='目标 '+gp+'g';
+  document.getElementById('t-carb').textContent='目标 '+gc+'g';
+  document.getElementById('t-fat').textContent='目标 '+gf+'g';
+  const cards=document.getElementById('meal-cards');
+  cards.innerHTML='';
+  for(const [meal,items] of Object.entries(results)){
+    if(!items?.length)continue;
+    const mP=items.reduce((s,i)=>s+i.p,0),mC=items.reduce((s,i)=>s+i.c,0);
+    const mF=items.reduce((s,i)=>s+i.fat,0),mK=items.reduce((s,i)=>s+i.kcal,0);
+    const card=document.createElement('div');
+    card.className='meal-card';
+    card.innerHTML=`
+      <div class="meal-card-head">
+        <div class="meal-card-name">${meal}</div>
+        <div class="meal-badge-row">
+          <span class="mbadge">蛋白 <b>${Math.round(mP)}g</b></span>
+          <span class="mbadge">碳水 <b>${Math.round(mC)}g</b></span>
+          <span class="mbadge">脂肪 <b>${Math.round(mF)}g</b></span>
+          <span class="mbadge">热量 <b>${Math.round(mK)}kcal</b></span>
+        </div>
+      </div>
+      ${items.map(item=>`
+        <div class="food-row">
+          <div class="food-row-info">
+            <div class="food-row-name">${item.food.name}${item.food.custom?' ⭐':''}</div>
+            <div class="food-row-macros">
+              <span class="mp mp-p">蛋白 ${Math.round(item.p)}g</span>
+              <span class="mp mp-c">碳水 ${Math.round(item.c)}g</span>
+              <span class="mp mp-f">脂肪 ${Math.round(item.fat)}g</span>
+              <span class="mp mp-k">${Math.round(item.kcal)}kcal</span>
+            </div>
+          </div>
+          <div class="food-row-wt">${item.grams}<span>g</span></div>
+        </div>`).join('')}
+    `;
+    cards.appendChild(card);
+  }
+  showTab('plan');
+}
+
+function showTab(name){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  const idx={settings:0,foods:1,assign:2,plan:3}[name];
+  document.querySelectorAll('.tab-btn')[idx].classList.add('active');
+}
+
+initFoods();
+</script>
+</body>
+</html>
